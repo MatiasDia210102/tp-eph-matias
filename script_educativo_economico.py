@@ -3,11 +3,14 @@ import numpy as np
 import matplotlib.pyplot as plt
 import seaborn as sns
 
-df = pd.read_csv("TP\data\eph_formosa_ushuaia_limpio.csv")
+df = pd.read_csv(
+    r"TP\data\eph_formosa_ushuaia_limpio.csv"
+)
 
 df = df[
     (df["P47T_REAL"].notna()) &
-    (df["NIVEL_ED_LIMPIO"].notna())
+    (df["NIVEL_ED_LIMPIO"].notna()) &
+    (df["ESTADO_LIMPIO"].notna())
 ]
 
 aglomerados = {
@@ -15,7 +18,9 @@ aglomerados = {
     31: "Ushuaia-Río Grande"
 }
 
-df["AGLOMERADO_NOMBRE"] = df["AGLOMERADO"].map(aglomerados)
+df["AGLOMERADO_NOMBRE"] = df["AGLOMERADO"].map(
+    aglomerados
+)
 
 niveles = {
     1: "Primario incompleto",
@@ -27,12 +32,16 @@ niveles = {
     7: "Sin instrucción"
 }
 
-df["NIVEL_ED_NOMBRE"] = df["NIVEL_ED_LIMPIO"].map(niveles)
+df["NIVEL_ED_NOMBRE"] = (
+    df["NIVEL_ED_LIMPIO"].map(niveles)
+)
+
 print("\nINGRESO PROMEDIO REAL POR NIVEL EDUCATIVO\n")
 
 ingresos_educacion = (
     df.groupby(
-        ["AGLOMERADO_NOMBRE", "NIVEL_ED_NOMBRE"]
+        ["AGLOMERADO_NOMBRE",
+         "NIVEL_ED_NOMBRE"]
     )
     .apply(
         lambda x: np.average(
@@ -40,10 +49,13 @@ ingresos_educacion = (
             weights=x["PONDERA"]
         )
     )
-    .reset_index(name="Ingreso Promedio")
+    .reset_index(
+        name="Ingreso Promedio"
+    )
 )
 
 print(ingresos_educacion)
+
 plt.figure(figsize=(12,6))
 
 sns.barplot(
@@ -54,13 +66,17 @@ sns.barplot(
 )
 
 plt.xticks(rotation=45)
-plt.title("Ingreso real promedio según nivel educativo")
+plt.title(
+    "Ingreso real promedio según nivel educativo"
+)
 plt.tight_layout()
 plt.show()
 
 evolucion = (
     df.groupby(
-        ["ANO4", "AGLOMERADO_NOMBRE", "NIVEL_ED_NOMBRE"]
+        ["ANO4",
+         "AGLOMERADO_NOMBRE",
+         "NIVEL_ED_NOMBRE"]
     )
     .apply(
         lambda x: np.average(
@@ -71,13 +87,16 @@ evolucion = (
     .reset_index(name="Ingreso")
 )
 
-
-for aglomerado in evolucion["AGLOMERADO_NOMBRE"].unique():
+for aglomerado in (
+    evolucion["AGLOMERADO_NOMBRE"]
+    .unique()
+):
 
     plt.figure(figsize=(12,6))
 
     datos = evolucion[
-        evolucion["AGLOMERADO_NOMBRE"] == aglomerado
+        evolucion["AGLOMERADO_NOMBRE"]
+        == aglomerado
     ]
 
     sns.lineplot(
@@ -88,33 +107,112 @@ for aglomerado in evolucion["AGLOMERADO_NOMBRE"].unique():
         marker="o"
     )
 
-    plt.title(f"Evolución de ingresos - {aglomerado}")
+    plt.title(
+        f"Evolución de ingresos - {aglomerado}"
+    )
+
     plt.tight_layout()
     plt.show()
 
-
 ocupados = df[
-    (df["ESTADO_LIMPIO"] == 1)
+    df["ESTADO_LIMPIO"] == 1
 ]
 
 sectores = (
     ocupados.groupby(
-        ["AGLOMERADO_NOMBRE", "PP04B_COD_LIMPIO"]
+        ["AGLOMERADO_NOMBRE",
+         "PP04B_COD_LIMPIO"]
     )["PONDERA"]
     .sum()
     .reset_index()
 )
 
-print("\nCANTIDAD DE OCUPADOS POR SECTOR\n")
-print(sectores.sort_values("PONDERA", ascending=False))
+participacion_sector = sectores.copy()
 
-for aglomerado in sectores["AGLOMERADO_NOMBRE"].unique():
+participacion_sector[
+    "Participacion (%)"
+] = (
+    participacion_sector.groupby(
+        "AGLOMERADO_NOMBRE"
+    )["PONDERA"]
+    .transform(
+        lambda x: x / x.sum() * 100
+    )
+)
+
+print(
+    "\nPARTICIPACIÓN DE OCUPADOS "
+    "POR SECTOR ECONÓMICO\n"
+)
+
+print(
+    participacion_sector.sort_values(
+        "Participacion (%)",
+        ascending=False
+    )
+)
+
+for aglomerado in (
+    participacion_sector[
+        "AGLOMERADO_NOMBRE"
+    ].unique()
+):
+
+    top10 = (
+        participacion_sector[
+            participacion_sector[
+                "AGLOMERADO_NOMBRE"
+            ] == aglomerado
+        ]
+        .sort_values(
+            "Participacion (%)",
+            ascending=False
+        )
+        .head(10)
+    )
+
+    plt.figure(figsize=(10,6))
+
+    sns.barplot(
+        data=top10,
+        x="Participacion (%)",
+        y="PP04B_COD_LIMPIO"
+    )
+
+    plt.title(
+        f"Participación de ocupados por sector - {aglomerado}"
+    )
+
+    plt.tight_layout()
+    plt.show()
+
+print(
+    "\nCANTIDAD DE OCUPADOS "
+    "POR SECTOR\n"
+)
+
+print(
+    sectores.sort_values(
+        "PONDERA",
+        ascending=False
+    )
+)
+
+for aglomerado in (
+    sectores["AGLOMERADO_NOMBRE"]
+    .unique()
+):
 
     top10 = (
         sectores[
-            sectores["AGLOMERADO_NOMBRE"] == aglomerado
+            sectores[
+                "AGLOMERADO_NOMBRE"
+            ] == aglomerado
         ]
-        .sort_values("PONDERA", ascending=False)
+        .sort_values(
+            "PONDERA",
+            ascending=False
+        )
         .head(10)
     )
 
@@ -126,14 +224,17 @@ for aglomerado in sectores["AGLOMERADO_NOMBRE"].unique():
         y="PP04B_COD_LIMPIO"
     )
 
-    plt.title(f"Top 10 sectores - {aglomerado}")
+    plt.title(
+        f"Top 10 sectores - {aglomerado}"
+    )
+
     plt.tight_layout()
     plt.show()
 
-
 ingresos_sector = (
     ocupados.groupby(
-        ["AGLOMERADO_NOMBRE", "PP04B_COD_LIMPIO"]
+        ["AGLOMERADO_NOMBRE",
+         "PP04B_COD_LIMPIO"]
     )
     .apply(
         lambda x: np.average(
@@ -141,10 +242,16 @@ ingresos_sector = (
             weights=x["PONDERA"]
         )
     )
-    .reset_index(name="Ingreso Promedio")
+    .reset_index(
+        name="Ingreso Promedio"
+    )
 )
 
-print("\nINGRESO PROMEDIO POR SECTOR\n")
+print(
+    "\nINGRESO PROMEDIO "
+    "POR SECTOR\n"
+)
+
 print(
     ingresos_sector.sort_values(
         "Ingreso Promedio",
@@ -152,11 +259,17 @@ print(
     )
 )
 
-for aglomerado in ingresos_sector["AGLOMERADO_NOMBRE"].unique():
+for aglomerado in (
+    ingresos_sector[
+        "AGLOMERADO_NOMBRE"
+    ].unique()
+):
 
     top10 = (
         ingresos_sector[
-            ingresos_sector["AGLOMERADO_NOMBRE"] == aglomerado
+            ingresos_sector[
+                "AGLOMERADO_NOMBRE"
+            ] == aglomerado
         ]
         .sort_values(
             "Ingreso Promedio",
@@ -166,19 +279,24 @@ for aglomerado in ingresos_sector["AGLOMERADO_NOMBRE"].unique():
     )
 
     plt.figure(figsize=(10,6))
+
     sns.barplot(
         data=top10,
         x="Ingreso Promedio",
         y="PP04B_COD_LIMPIO"
     )
 
-    plt.title(f"Sectores con mayores ingresos - {aglomerado}")
+    plt.title(
+        f"Sectores con mayores ingresos - {aglomerado}"
+    )
+
     plt.tight_layout()
     plt.show()
 
 tabla_resumen = (
     df.groupby(
-        ["AGLOMERADO_NOMBRE", "NIVEL_ED_NOMBRE"]
+        ["AGLOMERADO_NOMBRE",
+         "NIVEL_ED_NOMBRE"]
     )
     .apply(
         lambda x: np.average(
